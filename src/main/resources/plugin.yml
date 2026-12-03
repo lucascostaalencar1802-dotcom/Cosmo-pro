@@ -1,1 +1,15 @@
-
+name: CosmoPro
+version: 1.0.0
+main: br.cosmo.pro.CosmoPro
+api-version: '1.21'
+author: Lucas
+description: Plugin das seis Joias do Cosmo
+commands:
+  cosmo:
+    description: Comandos do Cosmo Pro
+    usage: /cosmo
+    permission: cosmopro.admin
+permissions:
+  cosmopro.admin:
+    description: Permite administrar as joias
+    default: op
