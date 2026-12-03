@@ -1,30 +1,25 @@
-
 package br.cosmo.pro;
 
-import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
+import org.bukkit.*;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerRespawnEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.*;
 import org.bukkit.event.block.Action;
-import org.bukkit.inventory.ItemStack;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.*;
+import org.bukkit.event.player.*;
+import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionEffectType;
+import org.bukkit.potion.*;
+import org.bukkit.NamespacedKey;
 
 import java.util.*;
 
 public class CosmoPro extends JavaPlugin implements Listener {
 
     private NamespacedKey gemKey;
+
     private final Map<String, UUID> owners = new HashMap<>();
     private final Map<UUID, String> pending = new HashMap<>();
 
@@ -57,7 +52,6 @@ public class CosmoPro extends JavaPlugin implements Listener {
         }, 20L, 20L);
 
         getLogger().info("COSMO PRO ativado!");
-        getLogger().info("Seis joias carregadas.");
     }
 
     @Override
@@ -68,11 +62,10 @@ public class CosmoPro extends JavaPlugin implements Listener {
     private void saveOwners() {
         for (String gem : names.keySet()) {
             UUID owner = owners.get(gem);
-            if (owner != null) {
-                getConfig().set("owners." + gem, owner.toString());
-            } else {
-                getConfig().set("owners." + gem, null);
-            }
+            getConfig().set(
+                "owners." + gem,
+                owner == null ? null : owner.toString()
+            );
         }
         saveConfig();
     }
@@ -81,14 +74,20 @@ public class CosmoPro extends JavaPlugin implements Listener {
         ItemStack item = new ItemStack(Material.AMETHYST_SHARD);
         ItemMeta meta = item.getItemMeta();
 
-        meta.setDisplayName(ChatColor.LIGHT_PURPLE + names.get(gem));
-        meta.setLore(List.of(
+        meta.setDisplayName(
+            ChatColor.LIGHT_PURPLE + names.get(gem)
+        );
+
+        meta.setLore(Arrays.asList(
             ChatColor.GOLD + "COSMO PRO",
-            ChatColor.GRAY + "Joia única do servidor"
+            ChatColor.GRAY + "Joia única do servidor",
+            ChatColor.DARK_PURPLE + "Poder especial"
         ));
 
         meta.getPersistentDataContainer().set(
-            gemKey, PersistentDataType.STRING, gem
+            gemKey,
+            PersistentDataType.STRING,
+            gem
         );
 
         item.setItemMeta(meta);
@@ -103,13 +102,33 @@ public class CosmoPro extends JavaPlugin implements Listener {
             .get(gemKey, PersistentDataType.STRING);
     }
 
+    private boolean hasGem(Player player, String gem) {
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (gem.equals(getGem(item))) return true;
+        }
+        return false;
+    }
+
+    private void removeGem(Player player, String gem) {
+        for (int i = 0; i < player.getInventory().getSize(); i++) {
+            ItemStack item = player.getInventory().getItem(i);
+
+            if (gem.equals(getGem(item))) {
+                player.getInventory().setItem(i, null);
+            }
+        }
+    }
+
     private void giveGem(Player player, String gem) {
-        player.getInventory().addItem(createGem(gem));
+        if (!hasGem(player, gem)) {
+            player.getInventory().addItem(createGem(gem));
+        }
     }
 
     private void applyPowers(Player player) {
         for (ItemStack item : player.getInventory().getContents()) {
             String gem = getGem(item);
+
             if (gem == null) continue;
 
             switch (gem) {
@@ -131,13 +150,17 @@ public class CosmoPro extends JavaPlugin implements Listener {
                     effect(player, PotionEffectType.RESISTANCE, 0);
 
                 case "teleporte" -> {
-                    // Habilidade ativada ao clicar com a joia.
+                    // Ativada ao clicar com a joia.
                 }
             }
         }
     }
 
-    private void effect(Player player, PotionEffectType type, int amplifier) {
+    private void effect(
+        Player player,
+        PotionEffectType type,
+        int amplifier
+    ) {
         player.addPotionEffect(new PotionEffect(
             type, 60, amplifier, true, false, true
         ));
@@ -148,21 +171,25 @@ public class CosmoPro extends JavaPlugin implements Listener {
         if (event.getAction() != Action.RIGHT_CLICK_AIR &&
             event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
 
-        Player player = event.getPlayer();
         String gem = getGem(event.getItem());
 
-        if ("teleporte".equals(gem)) {
-            var location = player.getLocation();
-            var direction = location.getDirection().normalize();
+        if (!"teleporte".equals(gem)) return;
 
-            location.add(direction.multiply(5));
+        Player player = event.getPlayer();
 
-            if (location.getBlock().isPassable() &&
-                location.clone().add(0, 1, 0).getBlock().isPassable()) {
-                player.teleport(location);
-                player.sendMessage(ChatColor.LIGHT_PURPLE +
-                    "Joia do Teleporte ativada!");
-            }
+        Location destination = player.getLocation();
+        destination.add(
+            destination.getDirection().normalize().multiply(5)
+        );
+
+        if (destination.getBlock().isPassable() &&
+            destination.clone().add(0, 1, 0).getBlock().isPassable()) {
+
+            player.teleport(destination);
+            player.sendMessage(
+                ChatColor.LIGHT_PURPLE +
+                "Joia do Teleporte ativada!"
+            );
         }
     }
 
@@ -171,36 +198,43 @@ public class CosmoPro extends JavaPlugin implements Listener {
         Player victim = event.getEntity();
         Player killer = victim.getKiller();
 
-        for (ItemStack item : victim.getInventory().getContents()) {
-            String gem = getGem(item);
-            if (gem == null) continue;
+        for (String gem : names.keySet()) {
+            if (!hasGem(victim, gem)) continue;
 
-            event.getDrops().removeIf(drop -> gem.equals(getGem(drop)));
+            event.getDrops().removeIf(
+                item -> gem.equals(getGem(item))
+            );
 
             if (killer != null && !killer.equals(victim)) {
                 owners.put(gem, killer.getUniqueId());
                 pending.put(killer.getUniqueId(), gem);
 
-                killer.sendMessage(ChatColor.GOLD +
-                    "Você recebeu " + names.get(gem) + "!");
+                killer.sendMessage(
+                    ChatColor.GOLD +
+                    "Você conquistou " + names.get(gem) + "!"
+                );
 
-                saveOwners();
             } else {
                 pending.put(victim.getUniqueId(), gem);
             }
+
+            removeGem(victim, gem);
         }
+
+        saveOwners();
     }
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent event) {
         Player player = event.getPlayer();
-        String gem = pending.remove(player.getUniqueId());
 
-        if (gem != null) {
-            Bukkit.getScheduler().runTask(this, () -> {
+        Bukkit.getScheduler().runTask(this, () -> {
+            String gem = pending.remove(player.getUniqueId());
+
+            if (gem != null) {
                 giveGem(player, gem);
-            });
-        }
+            }
+        });
     }
 
     @EventHandler
@@ -208,19 +242,31 @@ public class CosmoPro extends JavaPlugin implements Listener {
         Player player = event.getPlayer();
 
         Bukkit.getScheduler().runTask(this, () -> {
-            for (Map.Entry<String, UUID> entry : owners.entrySet()) {
-                if (!entry.getValue().equals(player.getUniqueId())) continue;
-
-                String gem = entry.getKey();
-                boolean hasGem = Arrays.stream(
-                    player.getInventory().getContents()
-                ).anyMatch(item -> gem.equals(getGem(item)));
-
-                if (!hasGem) {
+            for (String gem : names.keySet()) {
+                if (player.getUniqueId().equals(owners.get(gem))) {
                     giveGem(player, gem);
                 }
             }
         });
+    }
+
+    @EventHandler
+    public void onDrop(PlayerDropItemEvent event) {
+        if (getGem(event.getItemDrop().getItemStack()) != null) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(
+                ChatColor.RED + "Você não pode jogar uma joia fora!"
+            );
+        }
+    }
+
+    @EventHandler
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (getGem(event.getCurrentItem()) != null &&
+            event.getClickedInventory() != null &&
+            event.getClickedInventory() != event.getWhoClicked().getInventory()) {
+            event.setCancelled(true);
+        }
     }
 
     @Override
@@ -230,9 +276,6 @@ public class CosmoPro extends JavaPlugin implements Listener {
         String label,
         String[] args
     ) {
-        if (!(sender instanceof Player) &&
-            args.length == 0) return true;
-
         if (!sender.hasPermission("cosmopro.admin")) {
             sender.sendMessage("Sem permissão!");
             return true;
@@ -264,13 +307,18 @@ public class CosmoPro extends JavaPlugin implements Listener {
             saveOwners();
 
             sender.sendMessage("Joia entregue com sucesso!");
-            target.sendMessage(ChatColor.GOLD +
-                "Você recebeu " + names.get(gem) + "!");
+
+            target.sendMessage(
+                ChatColor.GOLD + "Você recebeu " + names.get(gem) + "!"
+            );
 
             return true;
         }
 
-        sender.sendMessage("/cosmo dar <joia> <jogador>");
+        sender.sendMessage(
+            "/cosmo dar <forca|teleporte|vida|crescimento|fogo|resistencia> <jogador>"
+        );
+
         return true;
     }
-    }
+                }
